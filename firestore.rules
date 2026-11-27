@@ -1,0 +1,266 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Security Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidStringList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+
+    // --- Validation Helpers ---
+    function isValidReel(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.description is string && data.description.size() <= 1000 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+        data.status in ['PENDING', 'SCHEDULED', 'PUBLISHED', 'FAILED'] &&
+        data.videoUri is string && data.videoUri.size() <= 1000 &&
+        data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 200 &&
+        data.durationSec is int && data.durationSec >= 0 && data.durationSec <= 3600 &&
+        data.fileSizeMb is number && data.fileSizeMb >= 0 && data.fileSizeMb <= 2048 &&
+        data.demoAsset is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt) &&
+        (!('thumbnailResKey' in data) || (data.thumbnailResKey is string && data.thumbnailResKey.size() <= 80)) &&
+        (!('aiCaption' in data) || (data.aiCaption is string && data.aiCaption.size() <= 2200)) &&
+        (!('aiHashtags' in data) || isValidStringList(data.aiHashtags, 30)) &&
+        (!('captionLanguage' in data) || data.captionLanguage in ['English', 'Hindi', 'Hinglish']) &&
+        (!('captionStyle' in data) || (data.captionStyle is string && data.captionStyle.size() <= 40)) &&
+        (!('scheduledForEpochMs' in data) || (data.scheduledForEpochMs is int && data.scheduledForEpochMs >= 0)) &&
+        (!('publishedAtEpochMs' in data) || (data.publishedAtEpochMs is int && data.publishedAtEpochMs >= 0));
+    }
+
+    function isValidPublishLog(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.reelId is string && data.reelId.size() >= 1 && data.reelId.size() <= 128 &&
+        data.reelTitle is string && data.reelTitle.size() >= 1 && data.reelTitle.size() <= 120 &&
+        data.caption is string && data.caption.size() <= 2200 &&
+        isValidStringList(data.hashtags, 30) &&
+        data.status in ['SCHEDULED', 'PUBLISHED', 'FAILED'] &&
+        data.simulated is bool &&
+        data.scheduledAtEpochMs is int && data.scheduledAtEpochMs >= 0 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt) &&
+        (!('thumbnailResKey' in data) || (data.thumbnailResKey is string && data.thumbnailResKey.size() <= 80)) &&
+        (!('videoUri' in data) || (data.videoUri is string && data.videoUri.size() <= 1000)) &&
+        (!('instagramMediaId' in data) || (data.instagramMediaId is string && data.instagramMediaId.size() <= 128)) &&
+        (!('errorMessage' in data) || (data.errorMessage is string && data.errorMessage.size() <= 500)) &&
+        (!('executedAtEpochMs' in data) || (data.executedAtEpochMs is int && data.executedAtEpochMs >= 0));
+    }
+
+    function isValidAutomationConfig(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.automationStatus in ['ACTIVE', 'PAUSED', 'STOPPED'] &&
+        data.automationEnabled is bool &&
+        data.dailyPostHour is int && data.dailyPostHour >= 0 && data.dailyPostHour <= 23 &&
+        data.dailyPostMinute is int && data.dailyPostMinute >= 0 && data.dailyPostMinute <= 59 &&
+        data.dailyReelQuantity is int && data.dailyReelQuantity >= 1 && data.dailyReelQuantity <= 5 &&
+        data.defaultLanguage in ['English', 'Hindi', 'Hinglish'] &&
+        data.defaultCaptionStyle is string && data.defaultCaptionStyle.size() >= 1 && data.defaultCaptionStyle.size() <= 40 &&
+        data.hashtagCount is int && data.hashtagCount >= 3 && data.hashtagCount <= 30 &&
+        data.avoidRepetitiveCaptions is bool &&
+        data.notifyOnPublish is bool &&
+        data.notifyOnFailure is bool &&
+        data.notifyOnEmptyQueue is bool &&
+        data.notifyOnTokenExpiry is bool &&
+        data.igConnectionMode in ['NOT_CONNECTED', 'DEMO_MODE', 'META_GRAPH_API'] &&
+        data.igTokenStatus in ['UNCONFIGURED', 'DEMO_ACTIVE', 'VALID', 'EXPIRED'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt) &&
+        (!('igHandle' in data) || (data.igHandle is string && data.igHandle.size() <= 64)) &&
+        (!('igAccountName' in data) || (data.igAccountName is string && data.igAccountName.size() <= 80)) &&
+        (!('igFollowersCount' in data) || (data.igFollowersCount is int && data.igFollowersCount >= 0)) &&
+        (!('lastRunEpochMs' in data) || (data.lastRunEpochMs is int && data.lastRunEpochMs >= 0)) &&
+        (!('lastRunResult' in data) || (data.lastRunResult is string && data.lastRunResult.size() <= 200)) &&
+        (!('nextRunEpochMs' in data) || (data.nextRunEpochMs is int && data.nextRunEpochMs >= 0));
+    }
+
+    function isValidAppNotification(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.type in ['PUBLISHED', 'FAILED', 'NO_PENDING_REELS', 'CONNECTION_EXPIRED', 'SYSTEM'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 500 &&
+        data.read is bool &&
+        data.simulated is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt) &&
+        (!('relatedReelId' in data) || (data.relatedReelId is string && data.relatedReelId.size() <= 128));
+    }
+
+    // --- User-Scoped Subcollections ---
+    match /users/{userId} {
+
+      // 1. Reel Library
+      match /reels/{reelId} {
+        allow get: if isOwner(userId) && isValidId(reelId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(reelId) &&
+          incoming().keys().hasAll([
+            'userId', 'title', 'description', 'category', 'status',
+            'videoUri', 'fileName', 'durationSec', 'fileSizeMb', 'demoAsset',
+            'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'title', 'description', 'category', 'status',
+            'videoUri', 'fileName', 'durationSec', 'fileSizeMb', 'thumbnailResKey',
+            'aiCaption', 'aiHashtags', 'captionLanguage', 'captionStyle',
+            'scheduledForEpochMs', 'publishedAtEpochMs', 'demoAsset',
+            'createdAt', 'updatedAt'
+          ]) &&
+          isValidReel(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(reelId) &&
+          isValidReel(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().demoAsset == existing().demoAsset &&
+          // Terminal state lock: never allow an already PUBLISHED reel to be reverted/re-queued
+          (existing().status != 'PUBLISHED' || incoming().status == 'PUBLISHED') &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'description', 'category', 'status', 'videoUri', 'fileName',
+            'durationSec', 'fileSizeMb', 'thumbnailResKey', 'aiCaption', 'aiHashtags',
+            'captionLanguage', 'captionStyle', 'scheduledForEpochMs', 'publishedAtEpochMs',
+            'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(reelId);
+      }
+
+      // 2. Posting History & Queue Logs
+      match /publish_logs/{logId} {
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(logId) &&
+          incoming().keys().hasAll([
+            'userId', 'reelId', 'reelTitle', 'caption', 'hashtags',
+            'status', 'simulated', 'scheduledAtEpochMs', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'reelId', 'reelTitle', 'thumbnailResKey', 'videoUri',
+            'caption', 'hashtags', 'status', 'simulated', 'instagramMediaId',
+            'errorMessage', 'scheduledAtEpochMs', 'executedAtEpochMs',
+            'createdAt', 'updatedAt'
+          ]) &&
+          isValidPublishLog(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(logId) &&
+          isValidPublishLog(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().reelId == existing().reelId &&
+          incoming().simulated == existing().simulated &&
+          incoming().createdAt == existing().createdAt &&
+          (existing().status != 'PUBLISHED' || incoming().status == 'PUBLISHED') &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'reelTitle', 'thumbnailResKey', 'videoUri', 'caption', 'hashtags',
+            'status', 'instagramMediaId', 'errorMessage', 'scheduledAtEpochMs',
+            'executedAtEpochMs', 'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(logId);
+      }
+
+      // 3. Automation Config & Instagram Adapter Status
+      match /config/{configId} {
+        allow get: if isOwner(userId) && configId == 'automation';
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          configId == 'automation' &&
+          incoming().keys().hasAll([
+            'userId', 'automationStatus', 'automationEnabled', 'dailyPostHour', 'dailyPostMinute',
+            'dailyReelQuantity', 'defaultLanguage', 'defaultCaptionStyle', 'hashtagCount',
+            'avoidRepetitiveCaptions', 'notifyOnPublish', 'notifyOnFailure',
+            'notifyOnEmptyQueue', 'notifyOnTokenExpiry', 'igConnectionMode', 'igTokenStatus',
+            'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'automationStatus', 'automationEnabled', 'dailyPostHour', 'dailyPostMinute',
+            'dailyReelQuantity', 'defaultLanguage', 'defaultCaptionStyle', 'hashtagCount',
+            'avoidRepetitiveCaptions', 'notifyOnPublish', 'notifyOnFailure',
+            'notifyOnEmptyQueue', 'notifyOnTokenExpiry', 'igConnectionMode', 'igHandle',
+            'igAccountName', 'igFollowersCount', 'igTokenStatus', 'lastRunEpochMs',
+            'lastRunResult', 'nextRunEpochMs', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidAutomationConfig(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          configId == 'automation' &&
+          isValidAutomationConfig(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'automationStatus', 'automationEnabled', 'dailyPostHour', 'dailyPostMinute',
+            'dailyReelQuantity', 'defaultLanguage', 'defaultCaptionStyle', 'hashtagCount',
+            'avoidRepetitiveCaptions', 'notifyOnPublish', 'notifyOnFailure',
+            'notifyOnEmptyQueue', 'notifyOnTokenExpiry', 'igConnectionMode', 'igHandle',
+            'igAccountName', 'igFollowersCount', 'igTokenStatus', 'lastRunEpochMs',
+            'lastRunResult', 'nextRunEpochMs', 'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && configId == 'automation';
+      }
+
+      // 4. Notifications
+      match /notifications/{notificationId} {
+        allow get: if isOwner(userId) && isValidId(notificationId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(notificationId) &&
+          incoming().keys().hasAll([
+            'userId', 'type', 'title', 'message', 'read', 'simulated', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'type', 'title', 'message', 'read', 'simulated', 'relatedReelId', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidAppNotification(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(notificationId) &&
+          isValidAppNotification(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().type == existing().type &&
+          incoming().simulated == existing().simulated &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['read', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(notificationId);
+      }
+    }
+  }
+}

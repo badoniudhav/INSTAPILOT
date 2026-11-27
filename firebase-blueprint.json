@@ -1,0 +1,138 @@
+{
+  "entities": {
+    "Reel": {
+      "title": "Reel",
+      "description": "A short-form vertical video stored in the user's InstaPilot AI Reel Library.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "title": { "type": "string", "description": "Reel display title" },
+        "description": { "type": "string", "description": "Creator notes or video context" },
+        "category": { "type": "string", "description": "Content category" },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "SCHEDULED", "PUBLISHED", "FAILED"],
+          "description": "Publishing lifecycle status"
+        },
+        "videoUri": { "type": "string", "description": "Local content URI or demo:// identifier" },
+        "fileName": { "type": "string", "description": "Original MP4 file name" },
+        "durationSec": { "type": "integer", "description": "Video duration in seconds" },
+        "fileSizeMb": { "type": "number", "description": "File size in megabytes" },
+        "thumbnailResKey": { "type": "string", "description": "Optional bundled sample thumbnail key" },
+        "aiCaption": { "type": "string", "description": "AI-generated or user-edited caption" },
+        "aiHashtags": { "type": "array", "description": "Generated hashtags list" },
+        "captionLanguage": { "type": "string", "enum": ["English", "Hindi", "Hinglish"] },
+        "captionStyle": { "type": "string", "description": "Tone/style used for caption generation" },
+        "scheduledForEpochMs": { "type": "integer", "description": "Scheduled timestamp epoch ms" },
+        "publishedAtEpochMs": { "type": "integer", "description": "Actual or simulated publish epoch ms" },
+        "demoAsset": { "type": "boolean", "description": "True for built-in Demo Mode sample reels" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": [
+        "userId", "title", "description", "category", "status",
+        "videoUri", "fileName", "durationSec", "fileSizeMb", "demoAsset",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "PublishLog": {
+      "title": "PublishLog",
+      "description": "Permanent record of scheduled, simulated, published, and failed Reel posts.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "reelId": { "type": "string" },
+        "reelTitle": { "type": "string" },
+        "thumbnailResKey": { "type": "string" },
+        "videoUri": { "type": "string" },
+        "caption": { "type": "string" },
+        "hashtags": { "type": "array" },
+        "status": { "type": "string", "enum": ["SCHEDULED", "PUBLISHED", "FAILED"] },
+        "simulated": { "type": "boolean", "description": "True when executed in Demo Mode" },
+        "instagramMediaId": { "type": "string" },
+        "errorMessage": { "type": "string" },
+        "scheduledAtEpochMs": { "type": "integer" },
+        "executedAtEpochMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "reelId", "reelTitle", "caption", "hashtags",
+        "status", "simulated", "scheduledAtEpochMs", "createdAt", "updatedAt"
+      ]
+    },
+    "AutomationConfig": {
+      "title": "AutomationConfig",
+      "description": "User automation schedule, caption defaults, notifications, and Instagram connection adapter state.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "automationStatus": { "type": "string", "enum": ["ACTIVE", "PAUSED", "STOPPED"] },
+        "automationEnabled": { "type": "boolean" },
+        "dailyPostHour": { "type": "integer" },
+        "dailyPostMinute": { "type": "integer" },
+        "dailyReelQuantity": { "type": "integer" },
+        "defaultLanguage": { "type": "string", "enum": ["English", "Hindi", "Hinglish"] },
+        "defaultCaptionStyle": { "type": "string" },
+        "hashtagCount": { "type": "integer" },
+        "avoidRepetitiveCaptions": { "type": "boolean" },
+        "notifyOnPublish": { "type": "boolean" },
+        "notifyOnFailure": { "type": "boolean" },
+        "notifyOnEmptyQueue": { "type": "boolean" },
+        "notifyOnTokenExpiry": { "type": "boolean" },
+        "igConnectionMode": { "type": "string", "enum": ["NOT_CONNECTED", "DEMO_MODE", "META_GRAPH_API"] },
+        "igHandle": { "type": "string" },
+        "igAccountName": { "type": "string" },
+        "igFollowersCount": { "type": "integer" },
+        "igTokenStatus": { "type": "string", "enum": ["UNCONFIGURED", "DEMO_ACTIVE", "VALID", "EXPIRED"] },
+        "lastRunEpochMs": { "type": "integer" },
+        "lastRunResult": { "type": "string" },
+        "nextRunEpochMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "automationStatus", "automationEnabled", "dailyPostHour", "dailyPostMinute",
+        "dailyReelQuantity", "defaultLanguage", "defaultCaptionStyle", "hashtagCount",
+        "avoidRepetitiveCaptions", "notifyOnPublish", "notifyOnFailure",
+        "notifyOnEmptyQueue", "notifyOnTokenExpiry", "igConnectionMode", "igTokenStatus",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "In-app automation and publishing status notifications.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "type": { "type": "string", "enum": ["PUBLISHED", "FAILED", "NO_PENDING_REELS", "CONNECTION_EXPIRED", "SYSTEM"] },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "read": { "type": "boolean" },
+        "simulated": { "type": "boolean" },
+        "relatedReelId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "type", "title", "message", "read", "simulated", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/reels/{reelId}": {
+      "schema": { "$ref": "#/entities/Reel" },
+      "description": "User's private Reel video library"
+    },
+    "/users/{userId}/publish_logs/{logId}": {
+      "schema": { "$ref": "#/entities/PublishLog" },
+      "description": "User's scheduled, simulated, and published Reel logs"
+    },
+    "/users/{userId}/config/{configId}": {
+      "schema": { "$ref": "#/entities/AutomationConfig" },
+      "description": "User's daily automation, preference, and Instagram adapter configuration"
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/AppNotification" },
+      "description": "User's automation & publishing notifications"
+    }
+  }
+}

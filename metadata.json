@@ -1,0 +1,6 @@
+{
+  "name": "InstaPilot AI",
+  "description": "AI-powered Instagram Reel management, Gemini caption generator, and daily publishing automation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
